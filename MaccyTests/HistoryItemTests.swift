@@ -69,6 +69,26 @@ extension SharedStateTests {
       #expect(historyItem(html, .html).title == "foo")
     }
 
+    @Test("Title for HTML without markup", arguments: [("foo", "foo"), ("a &amp; b", "a & b")])
+    func titleWithHTMLWithoutMarkup(input: String, title: String) {
+      #expect(historyItem(input.data(using: .utf8), .html).title == title)
+    }
+
+    @Test("Title for HTML with entities, blocks and scripts")
+    func titleWithHTMLEntitiesAndBlocks() {
+      let html = "<p>caf&eacute; &amp; 10–12</p><ul><li>one</li><li>two</li></ul><script>x()</script>"
+        .data(using: .utf8)
+      #expect(historyItem(html, .html).previewableText == "café & 10–12\n• one\n• two")
+    }
+
+    // Chromium-based apps put this on the pasteboard when copying an image.
+    // NSAttributedString(html:) would block the main thread fetching it.
+    @Test("HTML with only a remote image has an empty title")
+    func titleWithHTMLRemoteImageOnly() {
+      let html = "<meta charset='utf-8'><img src=\"https://192.0.2.1/image.svg\"/>".data(using: .utf8)
+      #expect(historyItem(html, .html).title == "")
+    }
+
     @Test("Image has an empty title")
     func image() throws {
       let image = try #require(NSImage(named: "NSBluetoothTemplate"))
