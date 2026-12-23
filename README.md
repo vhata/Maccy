@@ -1,3 +1,12 @@
+> [!NOTE]
+> This is a personal fork of [p0deje/Maccy](https://github.com/p0deje/Maccy), built locally and not distributed. It differs from upstream in these ways:
+>
+> * HTML preview text is extracted in process with libxml2. Upstream uses `NSAttributedString(html:)`, which can block the main thread while WebKit fetches a remote image ([#1610](https://github.com/p0deje/Maccy/issues/1610)).
+> * Images and files are kept when the clipboard's plain text is blank, and disabled JPEG and HEIC data is not stored.
+> * The update controls are removed, so Sparkle never replaces a local build with the official release.
+>
+> Build with `./build-local.sh` (needs Xcode). The app is ad-hoc signed, so macOS asks for the Accessibility permission again after each rebuild.
+
 > [!WARNING]
 > **Beware of fake websites impersonating Maccy.** Malicious sites (such as `maccyapp.net` and `maccyapp.com`) distribute malware disguised as Maccy. [**maccy.app**](https://maccy.app) is the **only** official website.
 
