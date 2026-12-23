@@ -5,7 +5,7 @@
 > * Images and files are kept when the clipboard's plain text is blank, and disabled JPEG and HEIC data is not stored.
 > * The update controls are removed, so Sparkle never replaces a local build with the official release.
 >
-> Build with `./build-local.sh` (needs Xcode). The app is ad-hoc signed, so macOS asks for the Accessibility permission again after each rebuild.
+> Build and install with `./build-local.sh test install` (needs Xcode). The app is ad-hoc signed, so macOS may ask for the Accessibility permission again after each rebuild. To pick up upstream changes, merge `master` from p0deje/Maccy and rebuild.
 
 > [!WARNING]
 > **Beware of fake websites impersonating Maccy.** Malicious sites (such as `maccyapp.net` and `maccyapp.com`) distribute malware disguised as Maccy. [**maccy.app**](https://maccy.app) is the **only** official website.
