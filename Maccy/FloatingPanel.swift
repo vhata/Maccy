@@ -8,6 +8,10 @@ class FloatingPanel<Content: View>: NSPanel, NSWindowDelegate {
   var statusBarButton: NSStatusBarButton?
   let onClose: () -> Void
 
+  // Swift 6.3.3 (Xcode 26.6) crashes in the optimizer on the synthesized deinit
+  // of this generic class. An explicit one behaves the same and compiles.
+  deinit {}
+
   override var isMovable: Bool {
     get { Defaults[.popupPosition] != .statusItem }
     set {}
