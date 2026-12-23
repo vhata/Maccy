@@ -3,6 +3,54 @@ import Testing
 import Defaults
 @testable import Maccy
 
+@MainActor
+struct ClipboardBlankItemTests {
+  @Test("Blank text and image-only HTML do not hide an enabled image")
+  func imageWithBlankText() throws {
+    let item = NSPasteboardItem()
+    item.setString("", forType: .string)
+    item.setString("<img src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='>", forType: .html)
+    let image = try #require(NSImage(named: "NSInfo"))
+    item.setData(try #require(image.tiffRepresentation), forType: .tiff)
+
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string, .html, .tiff]).contains(.tiff))
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string, .html]).isEmpty)
+  }
+
+  @Test("A file URL with whitespace text is kept only when enabled")
+  func fileWithBlankText() {
+    let item = NSPasteboardItem()
+    item.setString(" \n", forType: .string)
+    item.setString("file:///tmp/example", forType: .fileURL)
+
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string, .fileURL]).contains(.fileURL))
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string]).isEmpty)
+  }
+
+  @Test("Keeping a file excludes disabled JPEG and HEIC data")
+  func fileWithDisabledImages() {
+    let item = NSPasteboardItem()
+    item.setString("", forType: .string)
+    item.setString("file:///tmp/example", forType: .fileURL)
+    item.setData(Data([1]), forType: .jpeg)
+    item.setData(Data([2]), forType: .heic)
+
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.fileURL]) == [.fileURL])
+  }
+
+  @Test("Blank text needs a nonempty enabled representation")
+  func blankTextWithOtherRepresentations() {
+    let item = NSPasteboardItem()
+    item.setString("", forType: .string)
+    item.setData(Data(), forType: .png)
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string, .png]).isEmpty)
+
+    item.setString("<b>text</b>", forType: .html)
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string, .html]).contains(.html))
+    #expect(Clipboard.enabledItemTypes(item, enabledTypes: [.string]).isEmpty)
+  }
+}
+
 extension SharedStateTests {
   // swiftlint:disable type_body_length
   @MainActor

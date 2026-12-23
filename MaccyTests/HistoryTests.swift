@@ -33,6 +33,25 @@ extension SharedStateTests {
       #expect(history.items.toArray() == [])
     }
 
+    @Test("Reloading HTML history skips remote and embedded image attachments")
+    func loadHTMLImages() async throws {
+      // An embedded GIF produces U+FFFC in the WebKit importer. Checking the raw
+      // preview catches this even though title sanitization removes that scalar.
+      let html = """
+      <p>before<img src="https://example.invalid/image.png">\
+      <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==">after</p>
+      """
+      let item = HistoryItem()
+      Storage.shared.context.insert(item)
+      item.contents = [HistoryItemContent(type: NSPasteboard.PasteboardType.html.rawValue, value: Data(html.utf8))]
+      try Storage.shared.context.save()
+
+      try await history.load()
+      let loaded = try #require(history.items.first { $0.item == item })
+      #expect(loaded.previewText.string == "beforeafter")
+      #expect(loaded.item.htmlData == Data(html.utf8))
+    }
+
     @Test("Adding")
     func adding() {
       let first = history.add(historyItem("foo"))

@@ -31,6 +31,59 @@ private let objectReplacementTitleCases: [(input: String, title: String)] = [
   ("\u{FFFC}\u{FFFC}", "")
 ]
 
+struct HTMLPreviewTests {
+  @Test("Preview preserves meaningful whitespace", arguments: [
+    ("<pre>  if ok:\n\t<code>go()</code>\n    return 1</pre>", "  if ok:\n\tgo()\n    return 1"),
+    ("<span style='white-space: pre-wrap'>a\n  b</span>", "a\n  b"),
+    ("<span>one</span><div>two<div>three</div></div>four", "one\ntwo\nthree\nfour"),
+    ("<ul><li><p>first</p></li><li>second</li></ul>", "• first\n• second"),
+    ("<ul><li><span hidden>secret</span></li></ul>after", "after"),
+    ("<table><tr><td><p>one</p></td><td><p></p></td><td><p>two</p></td></tr></table>", "one\t\ttwo"),
+    (" one  <b> two</b> <br><br> three ", "one two\n\nthree"),
+    ("1 < 2 &amp; 3", "1 < 2 & 3"),
+    ("<p>if 0 < count &amp;&amp; count > 2</p>", "if 0 < count && count > 2")
+  ])
+  func whitespace(html: String, expected: String) {
+    #expect(String(plainTextFromHTML: Data(html.utf8)) == expected)
+  }
+
+  @Test("Preview excludes hidden subtrees", arguments: [
+    "<span hidden>secret</span>",
+    "<div style='color:red; DISPLAY: none !important'><b>secret</b></div>",
+    "<span style='visibility:hidden'>secret</span>",
+    "<template>secret</template>"
+  ])
+  func hiddenContent(_ hidden: String) {
+    let html = "first\(hidden)last"
+    #expect(String(plainTextFromHTML: Data(html.utf8)) == "firstlast")
+  }
+
+  @Test("Preview respects byte order marks and declared character sets")
+  func encodings() throws {
+    let text = "<p>你好 👋 café</p>"
+    for encoding in [String.Encoding.utf16, .utf16BigEndian, .utf16LittleEndian, .utf32] {
+      let data = try #require(text.data(using: encoding))
+      #expect(String(plainTextFromHTML: data) == "你好 👋 café")
+    }
+    let legacy = try #require("<meta charset=windows-1252><p>€10</p>".data(using: .windowsCP1252))
+    #expect(String(plainTextFromHTML: legacy) == "€10")
+    let utf8 = Data([0xEF, 0xBB, 0xBF]) + Data("<meta charset=windows-1252>日本語".utf8)
+    #expect(String(plainTextFromHTML: utf8) == "日本語")
+  }
+
+  @Test("Sparse table cells do not stall preview generation")
+  func sparseTable() {
+    let count = 16_000
+    let cells = String(repeating: "<td>&nbsp;</td>", count: count)
+    let html = Data("<table><tr><td>A</td>\(cells)<td>B</td></tr></table>".utf8)
+    let start = ContinuousClock.now
+    let preview = String(plainTextFromHTML: html)
+    // The former whitespace regex took over seven seconds on this row.
+    #expect(start.duration(to: .now) < .seconds(2))
+    #expect(preview == "A" + String(repeating: "\t", count: count + 1) + "B")
+  }
+}
+
 extension SharedStateTests {
   @MainActor
   struct HistoryItemTests {
@@ -86,7 +139,9 @@ extension SharedStateTests {
     @Test("HTML with only a remote image has an empty title")
     func titleWithHTMLRemoteImageOnly() {
       let html = "<meta charset='utf-8'><img src=\"https://192.0.2.1/image.svg\"/>".data(using: .utf8)
-      #expect(historyItem(html, .html).title == "")
+      let item = historyItem(html, .html)
+      #expect(item.title == "")
+      #expect(item.previewableText == "")
     }
 
     @Test("Image has an empty title")
