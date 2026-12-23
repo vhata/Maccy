@@ -20,7 +20,10 @@ nonisolated extension String {
     guard let root = xmlDocGetRootElement(document) else { return nil }
     var preview = HTMLText()
     preview.append(root)
-    self = preview.text
+    // A newline that ends preformatted text adds no visible line.
+    var text = preview.text
+    while text.last?.isNewline == true { text.removeLast() }
+    self = text
   }
 }
 
@@ -40,11 +43,14 @@ private nonisolated struct HTMLText {
   // of empty table cells and keeps generated whitespace out of the last line.
   private var separator = ""
   private var pendingBullet = false
+  // Browsers drop a newline that immediately follows <pre>.
+  private var skipNewline = false
 
   static func prepareFragment(_ data: Data) -> Data {
     guard data.contains(0x3C), let html = String(data: data, encoding: .utf8) else { return data }
-    // libxml2 consumes comparisons such as "1 < 2" as malformed tags.
-    let escaped = html.replacingOccurrences(of: #"<(?=[\s0-9]|$)"#, with: "&lt;", options: .regularExpression)
+    // libxml2 consumes a "<" that cannot open a tag, as in "1 < 2" or "x <- y",
+    // as a malformed tag and drops the text after it.
+    let escaped = html.replacingOccurrences(of: #"<(?![A-Za-z/!?])"#, with: "&lt;", options: .regularExpression)
     // Without an explicit body, libxml2 wraps leading text in a paragraph
     // even when the next block is hidden and should leave no line break.
     if html.first(where: { !$0.isWhitespace }) != "<" {
@@ -90,8 +96,10 @@ private nonisolated struct HTMLText {
     let start = text.utf8.count
     let preserve = preformatted || name == "pre" || style["white-space"] == "pre" || style["white-space"] == "pre-wrap"
     var child = node.pointee.children
+    skipNewline = name == "pre"
     while let current = child {
       append(current, preformatted: preserve)
+      skipNewline = false
       child = current.pointee.next
     }
 
@@ -123,7 +131,7 @@ private nonisolated struct HTMLText {
   private mutating func appendText(_ value: String, preformatted: Bool) {
     if preformatted {
       flushSeparator()
-      text += value
+      text += skipNewline && value.hasPrefix("\n") ? String(value.dropFirst()) : value
       return
     }
 

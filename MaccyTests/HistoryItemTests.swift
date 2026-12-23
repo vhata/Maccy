@@ -41,7 +41,10 @@ struct HTMLPreviewTests {
     ("<table><tr><td><p>one</p></td><td><p></p></td><td><p>two</p></td></tr></table>", "one\t\ttwo"),
     (" one  <b> two</b> <br><br> three ", "one two\n\nthree"),
     ("1 < 2 &amp; 3", "1 < 2 & 3"),
-    ("<p>if 0 < count &amp;&amp; count > 2</p>", "if 0 < count && count > 2")
+    ("<p>if 0 < count &amp;&amp; count > 2</p>", "if 0 < count && count > 2"),
+    ("x <- y, a <= b, <3 and <b>bold</b>", "x <- y, a <= b, <3 and bold"),
+    ("<pre>\n  code\n</pre>", "  code"),
+    ("<pre>\n\nkeep\n</pre><p>after</p>", "\nkeep\nafter")
   ])
   func whitespace(html: String, expected: String) {
     #expect(String(plainTextFromHTML: Data(html.utf8)) == expected)
