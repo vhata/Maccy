@@ -10,7 +10,13 @@ class Clipboard {
   private var onNewCopyHooks: [OnNewCopyHook] = []
   var changeCount: Int
 
-  private let pasteboard = NSPasteboard.general
+  // The app delegate starts this listener in the unit-test host as well.
+  // UI tests still need the general pasteboard to communicate across processes.
+  #if DEBUG
+  let pasteboard = History.isRunningUnitTests ? NSPasteboard.withUniqueName() : .general
+  #else
+  let pasteboard = NSPasteboard.general
+  #endif
 
   private var timer: Timer?
 

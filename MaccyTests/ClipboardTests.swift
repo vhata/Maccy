@@ -56,7 +56,7 @@ extension SharedStateTests {
   @MainActor
   final class ClipboardTests {
     let clipboard = Clipboard.shared
-    let pasteboard = NSPasteboard.general
+    let pasteboard = Clipboard.shared.pasteboard
     let image: NSImage
     let coloredString = NSAttributedString(string: "foo",
                                            attributes: [.foregroundColor: NSColor.red])
@@ -78,6 +78,8 @@ extension SharedStateTests {
     let savedIgnoredPasteboardTypes = Defaults[.ignoredPasteboardTypes]
 
     init() throws {
+      // Never write test fixtures if the host failed to isolate the pasteboard.
+      try #require(pasteboard.name != .general)
       image = try #require(NSImage(named: "NSInfo"))
       Defaults[.ignoreAllAppsExceptListed] = false
       Defaults[.ignoreEvents] = false
@@ -352,7 +354,7 @@ extension SharedStateTests {
     private func waitForCopies(expectingCopy: Bool = true, after trigger: () -> Void) async throws -> [HistoryItem] {
       var copies: [HistoryItem] = []
       clipboard.onNewCopy { copies.append($0) }
-      clipboard.start()
+      clipboard.restart()
       trigger()
       let deadline = ContinuousClock.now + .seconds(2)
       while (!expectingCopy || copies.isEmpty) && ContinuousClock.now < deadline {
