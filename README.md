@@ -5,7 +5,7 @@
 > * Images and files are kept when the clipboard's plain text is blank, and disabled JPEG and HEIC data is not stored.
 > * The update controls are removed, so Sparkle never replaces a local build with the official release.
 >
-> Build and install with `./build-local.sh test install` (needs Xcode). The app is ad-hoc signed, so macOS may ask for the Accessibility permission again after each rebuild. To pick up upstream changes, merge `master` from p0deje/Maccy and rebuild.
+> Build and install with `./build-local.sh test install` (needs Xcode). The app is ad-hoc signed, so macOS may ask for the Accessibility permission again after each rebuild. See [Maintaining this fork](#maintaining-this-fork) for updating to a new upstream release.
 
 > [!WARNING]
 > **Beware of fake websites impersonating Maccy.** Malicious sites (such as `maccyapp.net` and `maccyapp.com`) distribute malware disguised as Maccy. [**maccy.app**](https://maccy.app) is the **only** official website.
@@ -181,3 +181,47 @@ Also, I wanted to learn Swift and get acquainted with macOS application developm
 ## License
 
 [MIT](./LICENSE)
+
+## Maintaining this fork
+
+Remotes: `origin` is upstream (p0deje/Maccy) and `vhata` is this fork. `master` is upstream plus the fork's commits, and is what gets installed.
+
+`./build-local.sh install` copies and verifies the new app before it touches the installed one, puts the old app back if the new one fails to launch, and keeps the replaced app in `../Maccy-build/Previous` for `./build-local.sh rollback`.
+
+### Updating to a new upstream release
+
+Do the merge on a branch, so `master` stays on the version that is known to work until the new one has been running for a while. Replace `2.9.0` with the upstream release tag.
+
+```sh
+git fetch origin --tags
+git switch -c update-2.9.0 master
+git merge 2.9.0
+./build-local.sh test install
+```
+
+If the merge conflicts, the fork's changes are in `Maccy/Extensions/String+HTML.swift`, `Maccy/Clipboard.swift`, `Maccy/Models/HistoryItem.swift`, `Maccy/Observables/HistoryItemDecorator.swift`, `Maccy/FloatingPanel.swift`, `Maccy/Settings/GeneralSettingsPane.swift` and the project file. If upstream has fixed the HTML preview hang itself, take upstream's version and drop the fork's.
+
+When the new build has proved itself:
+
+```sh
+git switch master
+git merge --ff-only update-2.9.0
+git push vhata master
+git branch -d update-2.9.0
+```
+
+If it misbehaves:
+
+```sh
+./build-local.sh rollback
+git switch master
+git branch -D update-2.9.0
+```
+
+Before installing, back up the clipboard history: copy `Data/Library/Application Support/Maccy/Storage.sqlite*` out of `~/Library/Containers/org.p0deje.Maccy`. The install script does not touch that folder, but it quits Maccy, which clears the history if "clear on quit" is enabled, and a newer release may migrate the database on first launch, which `rollback` does not undo.
+
+`./build-local.sh test` runs the unit tests against a private pasteboard. The UI tests in `MaccyUITests` are not run by the script and still use the real clipboard.
+
+### Sending the hang fix upstream
+
+The HTML preview fix is the first three commits after upstream on `master` ("Extract HTML text without WebKit", "Prevent HTML preview stalls", "Keep text after a stray <"). They touch no fork-only files, so they can be cherry-picked onto upstream's `master` as a pull request. The later commits (compiler workaround, removed update controls, this section and `build-local.sh`) are for this fork only.
